@@ -1,26 +1,36 @@
 class Product {
-  final String id;
+  final String id; // This is the barcode
   final String name;
   final String category;
-  final String weight;
-  final double originalPrice;
-  final double price;
+  final double basePrice;
+  final double finalPrice;
+  final double gstPercent;
+  final int stock;
+  final int quantity;
   final String imageUrl;
-  int quantity;
 
   Product({
     required this.id,
     required this.name,
     required this.category,
-    required this.weight,
-    required this.originalPrice,
-    required this.price,
-    required this.imageUrl,
+    required this.basePrice,
+    required this.finalPrice,
+    required this.gstPercent,
+    required this.stock,
     this.quantity = 1,
+    this.imageUrl = '',
   });
 
-  int get discountPercentage {
-    if (originalPrice <= price) return 0;
-    return (((originalPrice - price) / originalPrice) * 100).round();
+  factory Product.fromFirestore(Map<String, dynamic> data) {
+    return Product(
+      // Mapping exactly to Firestore field names
+      id: data['barcode'] ?? '',
+      name: data['name'] ?? 'Unknown Item',
+      category: data['category'] ?? 'General',
+      basePrice: (data['base_price'] ?? 0).toDouble(),
+      finalPrice: (data['final_price'] ?? 0).toDouble(),
+      gstPercent: (data['gst_percent'] ?? 0).toDouble(),
+      stock: data['stock'] ?? 0,
+    );
   }
 }

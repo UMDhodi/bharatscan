@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "803305491629",
+    "project_id": "bharatscan-ca685",
+    "storage_bucket": "bharatscan-ca685.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:803305491629:android:d531ea5ae70282c0848a24",
+        "android_client_info": {
+          "package_name": "com.example.bharatscan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNa_a7GnDKBPQtBdoikXF0dQi26K3bMVA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

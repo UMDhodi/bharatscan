@@ -1,348 +1,163 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+import '../services/pdf_service.dart';
 
 class ReceiptBottomSheet extends StatelessWidget {
   final Map<String, dynamic> data;
+  final String storeName;
 
-  const ReceiptBottomSheet({super.key, required this.data});
+  const ReceiptBottomSheet({
+    super.key,
+    required this.data,
+    required this.storeName,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final List items = data['items'] ?? [];
+    final double grandTotal = (data['amount'] ?? 0.0).toDouble();
+    final String transactionId = data['transactionId'] ?? 'N/A';
+
     return Container(
-      height: MediaQuery.of(context).size.height * 0.90, // Covers 90% of screen
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // 1. Drag Handle & Header
-          const SizedBox(height: 12),
           Container(
               width: 40,
               height: 4,
-              decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2)
-              )
+              decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10))
           ),
+          const SizedBox(height: 20),
 
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                      color: const Color(0xFF312E81),
-                      borderRadius: BorderRadius.circular(8)
-                  ),
-                  child: const Icon(Icons.verified_user, color: Colors.white, size: 16),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                    'E-Receipt',
-                    style: GoogleFonts.inter(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1E293B)
-                    )
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        shape: BoxShape.circle
-                    ),
-                    child: const Icon(Icons.close, size: 18, color: Colors.black54),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
+          Text(storeName, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: const Color(0xFF1E3A8A))),
+          Text("Digital Receipt", style: GoogleFonts.inter(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w600)),
+          const Divider(height: 40),
 
-          // 2. Scrollable Content
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
-              child: Column(
-                children: [
-                  // Store Header
-                  Text(
-                    data['store'] ?? 'Unknown Store',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: const Color(0xFF312E81)
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'CERTIFIED BHARATSCAN STORE',
-                    style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
-                        color: Colors.grey
-                    ),
-                  ),
-                  const SizedBox(height: 32),
+          // LIST OF PRODUCTS
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                final double itemPrice = (item['finalPrice'] ?? 0.0).toDouble();
+                final int qty = item['qty'] ?? 1;
 
-                  // Grey Data Card
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildMetaRow('DATE & TIME', data['date'] ?? 'Just now'),
-                        const SizedBox(height: 16),
-                        _buildMetaRow('PAYMENT METHOD', 'UPI (PhonePe)'),
-                        const SizedBox(height: 16),
-                        _buildMetaRow('REFERENCE ID', 'BS9201928374'),
-
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 20),
-                          child: Divider(color: Color(0xFFCBD5E1)),
-                        ),
-
-                        // Items Header
-                        Row(
-                          children: [
-                            Text(
-                              'ITEMS DETAILED (${data['items']?.length ?? 0})',
-                              style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF94A3B8),
-                                  letterSpacing: 1
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Items List
-                        if (data['items'] != null)
-                          ...data['items'].map<Widget>((item) => Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                          item['name'],
-                                          style: GoogleFonts.inter(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF334155)
-                                          )
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                          'Quantity: ${item['qty']}',
-                                          style: GoogleFonts.inter(
-                                              fontSize: 12,
-                                              color: const Color(0xFF64748B),
-                                              fontWeight: FontWeight.w500
-                                          )
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                    '₹${item['price']}',
-                                    style: GoogleFonts.inter(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF334155)
-                                    )
-                                ),
-                              ],
-                            ),
-                          )).toList(),
-
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12),
-                          child: Divider(color: Color(0xFFCBD5E1)), // Fixed: Removed 'style'
-                        ),
-
-                        _buildMetaRow(
-                            'Includes GST (12%)',
-                            '₹150',
-                            valueColor: const Color(0xFF64748B)
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Total Amount
-                  Row(
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                          'Total Paid',
-                          style: GoogleFonts.inter(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1E293B)
-                          )
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item['name'] ?? 'Unknown Item', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                            Text("qty: $qty x ₹${itemPrice.toStringAsFixed(2)}", style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                          ],
+                        ),
                       ),
-                      Text(
-                          '₹${data['total']}',
-                          style: GoogleFonts.inter(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              color: const Color(0xFF312E81)
-                          )
-                      ),
+                      Text("₹${(itemPrice * qty).toStringAsFixed(2)}", style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
                     ],
                   ),
-
-                  const SizedBox(height: 40),
-
-                  // QR Section
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black.withOpacity(0.08),
-                            blurRadius: 24,
-                            offset: const Offset(0, 8)
-                        )
-                      ],
-                    ),
-                    child: QrImageView(
-                      data: "BHARATSCAN:${data['store']}:${data['total']}",
-                      version: QrVersions.auto,
-                      size: 160.0,
-                      eyeStyle: const QrEyeStyle(
-                          eyeShape: QrEyeShape.square,
-                          color: Colors.black
-                      ),
-                      dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: Colors.black
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'VERIFY THIS QR AT THE EXIT GATE\nFOR SECURITY CLEARANCE.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF94A3B8),
-                        letterSpacing: 1
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
 
-          // 3. Fixed Bottom Buttons
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {},
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      side: BorderSide(color: Colors.grey.shade200),
-                      backgroundColor: const Color(0xFFF8FAFC),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)
-                      ),
-                    ),
-                    icon: const Icon(Icons.share_outlined, size: 20, color: Color(0xFF475569)),
-                    label: Text(
-                        'Share',
-                        style: GoogleFonts.inter(
-                            color: const Color(0xFF475569),
-                            fontWeight: FontWeight.bold
-                        )
-                    ),
+          const Divider(height: 30),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Total Paid", style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w900)),
+              Text("₹${grandTotal.toStringAsFixed(2)}", style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: const Color(0xFF1E3A8A))),
+            ],
+          ),
+
+          const SizedBox(height: 30),
+
+          // QR CODE FOR STORE EXIT
+          QrImageView(
+            data: transactionId,
+            version: QrVersions.auto,
+            size: 120.0,
+            foregroundColor: const Color(0xFF1E3A8A),
+          ),
+          const SizedBox(height: 8),
+          Text("ORDER ID: $transactionId", style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+
+          const SizedBox(height: 30),
+
+          // SHARE AND DOWNLOAD BUTTONS
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Share.share("Receipt from $storeName\nTotal: ₹${grandTotal.toStringAsFixed(2)}\nOrder ID: $transactionId");
+                  },
+                  icon: const Icon(Icons.share, size: 18),
+                  label: const Text("Share"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue[50],
+                    foregroundColor: const Color(0xFF1E3A8A),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton.icon(
-                    onPressed: () {},
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF312E81),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)
-                      ),
-                      elevation: 0,
-                    ),
-                    icon: const Icon(Icons.download_outlined, size: 20, color: Colors.white),
-                    label: Text(
-                        'Download E-Bill',
-                        style: GoogleFonts.inter(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold
-                        )
-                    ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    // 1. Capture the messenger before the async 'await'
+                    final messenger = ScaffoldMessenger.of(context);
+
+                    bool isSuccess = await PdfService.downloadReceipt(data, storeName);
+
+                    if (isSuccess) {
+                      // 2. Use the captured messenger to show the popup
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: const Row(
+                            children: [
+                              Icon(Icons.check_circle, color: Colors.white),
+                              SizedBox(width: 12),
+                              Text("Bill Downloaded Successfully!",
+                                  style: TextStyle(fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                          backgroundColor: const Color(0xFF22C55E),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          margin: const EdgeInsets.all(20),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.download, size: 18),
+                  label: const Text("Download"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1E3A8A),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
-              ],
-            ),
-          )
+              ),
+            ],
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildMetaRow(String label, String value, {Color? valueColor}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-            label,
-            style: GoogleFonts.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF94A3B8),
-                letterSpacing: 0.5
-            )
-        ),
-        Text(
-            value,
-            style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: valueColor ?? const Color(0xFF334155)
-            )
-        ),
-      ],
     );
   }
 }

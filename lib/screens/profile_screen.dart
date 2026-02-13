@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart'; // Required for SVG Avatar
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('User Profile', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text('User Profile',
+            style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
@@ -17,101 +22,125 @@ class ProfileScreen extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // User Header
-            Container(
-              padding: const EdgeInsets.all(32),
-              color: Colors.white,
-              width: double.infinity,
-              child: Column(
-                children: [
-                  Stack(
-                    alignment: Alignment.bottomRight,
+      body: StreamBuilder<DocumentSnapshot>(
+        // REAL-TIME FETCH: Listening to the specific user document
+        stream: FirebaseFirestore.instance.collection('users').doc(user?.uid).snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (!snapshot.hasData || !snapshot.data!.exists) {
+            return const Center(child: Text("Profile not found"));
+          }
+
+          // Extracting real data from Firestore
+          var userData = snapshot.data!.data() as Map<String, dynamic>;
+          String fullName = userData['fullName'] ?? 'User';
+          String mobile = userData['mobile'] ?? 'No Mobile';
+          String email = userData['email'] ?? 'No Email';
+          String memberId = userData['memberId'] ?? 'B-0000';
+
+          return SingleChildScrollView(
+            child: Column(
+              children: [
+                // User Header
+                Container(
+                  padding: const EdgeInsets.all(32),
+                  color: Colors.white,
+                  width: double.infinity,
+                  child: Column(
                     children: [
-                      Container(
-                        width: 100, // Fixed width for avatar container
-                        height: 100, // Fixed height for avatar container
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.indigo.shade50, width: 4),
-                        ),
-                        // --- FIXED: Use SvgPicture for SVG avatars ---
-                        child: ClipOval(
-                          child: SvgPicture.network(
-                            'https://api.dicebear.com/7.x/avataaars/svg?seed=Rahul&backgroundColor=b6e3f4',
-                            fit: BoxFit.cover,
-                            placeholderBuilder: (BuildContext context) => Container(
-                              padding: const EdgeInsets.all(30.0),
-                              child: const CircularProgressIndicator(strokeWidth: 2),
+                      Stack(
+                        alignment: Alignment.bottomRight,
+                        children: [
+                          Container(
+                            width: 100,
+                            height: 100,
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.indigo.shade50, width: 4),
+                            ),
+                            child: ClipOval(
+                              child: SvgPicture.network(
+                                'https://api.dicebear.com/7.x/avataaars/svg?seed=$fullName&backgroundColor=b6e3f4',
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
-                        ),
-                        // ---------------------------------------------
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(color: Colors.indigo, shape: BoxShape.circle),
+                            child: const Icon(Icons.edit, size: 14, color: Colors.white),
+                          )
+                        ],
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: const BoxDecoration(color: Colors.indigo, shape: BoxShape.circle),
-                        child: const Icon(Icons.edit, size: 14, color: Colors.white),
+                      const SizedBox(height: 16),
+                      Text(fullName,
+                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1E3A8A))),
+                      Text('+91 $mobile',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _buildBadge('Member ID: $memberId', Colors.indigo),
+                          const SizedBox(width: 8),
+                          _buildBadge('Verified', Colors.orange),
+                        ],
                       )
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  const Text('Rahul Sharma', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1E3A8A))),
-                  const Text('+91 98765 43210', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                ),
+
+                // Sections
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
                     children: [
-                      _buildBadge('Premium Member', Colors.indigo),
-                      const SizedBox(width: 8),
-                      _buildBadge('Verified', Colors.orange),
+                      _buildSectionTitle('PERSONAL INFO'),
+                      _buildMenuItem(Icons.email_outlined, 'Email Address', email),
+                      _buildMenuItem(Icons.badge_outlined, 'Unique Member ID', memberId),
+
+                      const SizedBox(height: 24),
+
+                      _buildSectionTitle('PAYMENTS & REWARDS'),
+                      _buildMenuItem(Icons.stars, 'BharatPoints Balance', '4250 Points'),
+                      _buildMenuItem(Icons.account_balance_wallet_outlined, 'Linked UPI Handles', '$memberId@bharatpay'),
+
+                      const SizedBox(height: 32),
+
+                      // Workable Sign Out
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            // 1. Sign out from Firebase
+                            await FirebaseAuth.instance.signOut();
+
+                            // 2. Explicitly clear navigation and go to Login
+                            if (context.mounted) {
+                              Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
+                            }
+                          },
+                          icon: const Icon(Icons.logout, color: Colors.red),
+                          label: const Text('Sign Out',
+                              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            backgroundColor: Colors.red.withOpacity(0.05),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                        ),
+                      )
                     ],
-                  )
-                ],
-              ),
+                  ),
+                ),
+              ],
             ),
-
-            // Sections
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  _buildSectionTitle('PERSONAL INFO'),
-                  _buildMenuItem(Icons.email_outlined, 'Email Address', 'rahul.sharma@bharatscan.in'),
-                  _buildMenuItem(Icons.home_outlined, 'Saved Address', 'HSR Layout, Sector 2, Bengaluru'),
-
-                  const SizedBox(height: 24),
-
-                  _buildSectionTitle('PAYMENTS & REWARDS'),
-                  _buildMenuItem(Icons.stars, 'BharatPoints Balance', '4250 Points'),
-                  _buildMenuItem(Icons.account_balance_wallet_outlined, 'Linked UPI Handles', 'rahul@paytm'),
-
-                  const SizedBox(height: 32),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: () {
-                        // Clear navigation stack and go to auth screen
-                        Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
-                      },
-                      icon: const Icon(Icons.logout, color: Colors.red),
-                      label: const Text('Sign Out', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        backgroundColor: Colors.red.withOpacity(0.05),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      ),
-                    ),
-                  )
-                ],
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -158,11 +187,7 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 Text(
                   title.toUpperCase(),
-                  style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey
-                  ),
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
                 ),
                 Text(subtitle, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87)),
               ],

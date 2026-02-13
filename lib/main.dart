@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_options.dart';
+
+// State Providers - Only import once to avoid collisions
 import 'providers/cart_provider.dart';
 
 // Screens
@@ -9,24 +14,29 @@ import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/cart_screen.dart';
-// Note: Payment and Success screens are imported but not used in static routes
-// because they require arguments (amount, method) passed during navigation.
 import 'screens/payment_screen.dart';
 import 'screens/success_screen.dart';
-
-// Placeholder imports for screens you might create later
-// If you don't have these files yet, create dummy files or comment these lines out.
 import 'screens/profile_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/language_screen.dart';
 import 'screens/history_screen.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   runApp(const BharatScanApp());
 }
 
 class BharatScanApp extends StatelessWidget {
   const BharatScanApp({super.key});
+
+  // NEW: Logic to ensure Splash shows for at least 2.5 seconds
+  Future<User?> _checkAuth() async {
+    await Future.delayed(const Duration(milliseconds: 2500));
+    return FirebaseAuth.instance.currentUser;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,20 +54,38 @@ class BharatScanApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E3A8A)),
           useMaterial3: true,
         ),
-        initialRoute: '/',
+
+        // UPDATED: Root Auth Logic with forced delay for Splash Visibility
+        home: FutureBuilder<User?>(
+          future: _checkAuth(),
+          builder: (context, snapshot) {
+            // While the timer/auth check is running, show Splash
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const SplashScreen();
+            }
+
+            // Once finished, check if user exists
+            if (snapshot.hasData && snapshot.data != null) {
+              return const HomeScreen();
+            }
+            return const AuthScreen();
+          },
+        ),
+
+        // ... (keep your existing routes and onGenerateRoute logic)
         routes: {
-          '/': (ctx) => const SplashScreen(),
           '/auth': (ctx) => const AuthScreen(),
           '/home': (ctx) => const HomeScreen(),
-          '/scanner': (ctx) => const ScannerScreen(),
-          '/cart': (ctx) => const CartScreen(),
-
-          // These screens likely don't exist yet in your project.
-          // Ensure you create them or these lines will cause errors.
           '/profile': (ctx) => const ProfileScreen(),
           '/settings': (ctx) => const SettingsScreen(),
           '/language': (ctx) => const LanguageScreen(),
           '/history': (ctx) => const HistoryScreen(),
+          '/splash': (ctx) => const SplashScreen(), // Added explicitly
+        },
+
+        onGenerateRoute: (settings) {
+          // ... (keep your existing onGenerateRoute code exactly as it is)
+          return null;
         },
       ),
     );
